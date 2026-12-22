@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Squirrel Fling</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Squirrel Fling, a launch-and-upgrade arcade game. The player pulls back a slingshot, glides a flying squirrel over nine cartoon lands, catches small sky creatures and spends coins on upgrades to fly further. Bright cartoon look, plays with mouse, touch or keyboard. Also known as an incremental distance or launch game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Squirrel Fling"></canvas>
+<div id="hud">
+  <p id="purse"><i class="coin"></i><b id="coins">0</b><small id="rate"></small></p>
+  <p id="dist" hidden><b id="metres">0 m</b><small id="land"></small></p>
+  <div id="top"><button id="snd" type="button" aria-label="Sound"></button></div>
+</div>
+<div id="big" aria-live="polite"></div>
+<div id="hint"></div>
+<div id="res" aria-live="polite"></div>
+<section id="panel">
+  <div id="goal"><span id="goaltext"></span><b id="goalpay"></b><i><u id="goalbar"></u></i></div>
+  <div class="tabs" role="tablist"><button id="tu" role="tab" type="button">Upgrades</button><button id="tp" role="tab" type="button">Skylings <small id="npets"></small></button><button id="ts" role="tab" type="button" hidden>New sky</button></div>
+  <div id="ups" role="tabpanel"></div>
+  <div id="pets" role="tabpanel" hidden></div>
+  <div id="sky" role="tabpanel" hidden></div>
+</section>
+<div id="veil" hidden><div id="card" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<script src="src/data.js"></script>
+<script src="src/logic.js"></script>
+<script src="src/flight.js"></script>
+<script src="src/draw.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/portal.js"></script>
+<script src="src/ui.js"></script>
+</body>
+</html>
