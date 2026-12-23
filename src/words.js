@@ -1,0 +1,33 @@
+// The words in two languages. The English text is the key: T('Fly {0}', '40 m'). Names of skylings stay the same in both.
+(function (g) {
+  const VI = {
+    // home and practice
+    'Practice {0} of 4': 'Tập chơi {0}/4', 'Pull the squirrel back': 'Kéo chú sóc về phía sau', 'Pull further back...': 'Kéo xa thêm chút nữa...', 'Put a finger on it and drag': 'Đặt ngón tay lên sóc rồi kéo', 'Drag with the mouse, or hold Space': 'Kéo bằng chuột, hoặc giữ phím Space',
+    'Now let go!': 'Giờ thì thả ra!', 'The dots show where you will fly': 'Các chấm trắng là đường bay', 'Press and hold to glide!': 'Nhấn giữ để lượn!', 'Hold again to glide!': 'Nhấn giữ lại để lượn!', 'Keep your finger on the screen': 'Giữ ngón tay trên màn hình', 'Mouse button or Space': 'Nút chuột hoặc phím Space',
+    'Keep holding...': 'Cứ giữ nhé...', 'The wings carry you': 'Đôi cánh đang nâng bạn', 'Let go to dive!': 'Thả ra để lao xuống!', 'Diving gives you speed': 'Lao xuống giúp bay nhanh hơn', 'Well done!': 'Giỏi lắm!', 'Now fly as far as you can': 'Giờ hãy bay xa hết mức nhé',
+    'Let go to dive': 'Thả ra để lao xuống', 'Hold again near the ground to swoop up': 'Gần chạm đất thì giữ lại để vút lên', 'Now buy an upgrade!': 'Giờ hãy mua một nâng cấp!', 'Press a green button': 'Bấm một nút màu xanh', 'Fling again!': 'Bắn tiếp nào!', 'Upgrades take you further': 'Nâng cấp giúp bay xa hơn',
+    // help
+    'How to play': 'Cách chơi', 'Pull back and let go': 'Kéo rồi thả', 'to fling the squirrel.': 'để bắn chú sóc bay đi.', 'Hold to glide': 'Giữ để lượn', 'Finger, mouse button or Space. Let go to dive.': 'Bằng ngón tay, chuột hoặc phím Space. Thả ra để lao xuống.', 'Touch bubbles and coins': 'Chạm bong bóng và xu', 'Skylings you catch earn you more coins.': 'Thú mây bắt được giúp bạn kiếm thêm xu.', 'Buy upgrades': 'Mua nâng cấp', 'then fling again and fly further.': 'rồi bắn tiếp để bay xa hơn.', 'Got it!': 'Hiểu rồi!', 'Practise again': 'Tập lại', 'Sound': 'Âm thanh',
+    // panel
+    'Goal:': 'Mục tiêu:', 'Upgrades': 'Nâng cấp', 'Skylings': 'Thú mây', 'New sky': 'Trời mới', 'Lv {0}': 'Cấp {0}', 'MAX': 'TỐI ĐA',
+    'Fly {0}': 'Bay {0}', 'Catch a skyling': 'Bắt một thú mây', 'Catch {0} kinds of skyling': 'Bắt {0} loài thú mây', 'Buy an upgrade': 'Mua một nâng cấp', 'Buy {0} upgrades': 'Mua {0} nâng cấp', 'Bounce {0} times in a flight': 'Nảy {0} lần trong một lượt bay', 'Fly through a wind ring': 'Bay qua một vòng gió', '{0} wind rings in a flight': '{0} vòng gió trong một lượt bay', 'Fly to a new sky': 'Bay tới bầu trời mới', 'Fly to {0} new skies': 'Bay tới {0} bầu trời mới', 'Catch a {0} skyling': 'Bắt một thú mây {0}', 'Catch an {0} skyling': 'Bắt một thú mây {0}',
+    'Every skyling adds to all your coins, and together they earn a little at home. Catch more of a kind to raise its level.': 'Mỗi thú mây tăng thêm số xu bạn nhận, và cả đàn còn kiếm chút xu ở nhà. Bắt thêm cùng loài để lên cấp.', 'Fling the squirrel into the bubbles to catch skylings.': 'Bắn chú sóc vào bong bóng để bắt thú mây.', ' · golden, counts ×3': ' · vàng, tính ×3', 'Level {0}: +{1}% coins. Next level at {2} caught, you have {3}.': 'Cấp {0}: +{1}% xu. Bắt đủ {2} con để lên cấp, bạn có {3}.', 'Lives in {0}, from {1}.': 'Sống ở {0}, từ {1}.', 'Not caught yet': 'Chưa bắt được',
+    // new sky
+    'Your skylings and their levels come along. Coins and upgrades stay behind.': 'Thú mây và cấp của chúng đi cùng bạn. Xu và nâng cấp ở lại.', 'You get <b>{0} feathers</b>. Each one gives +5% coins for ever.': 'Bạn nhận <b>{0} lông vũ</b>. Mỗi chiếc cho +5% xu mãi mãi.', '{0}% → <b>{1}%</b> bonus': 'Thưởng {0}% → <b>{1}%</b>', 'Go, take {0} feathers': 'Đi, nhận {0} lông vũ', 'Fly {0} first': 'Hãy bay {0} trước', 'The further you fly in this sky, the more feathers.': 'Bay càng xa ở bầu trời này, càng nhiều lông vũ.', 'Leave this sky?': 'Rời bầu trời này?', 'You keep all skylings and get {0} feathers.<br>Coins and upgrades start again.': 'Bạn giữ mọi thú mây và nhận {0} lông vũ.<br>Xu và nâng cấp bắt đầu lại.', 'Yes, fly!': 'Bay thôi!', 'Not yet': 'Để sau', 'A new sky!': 'Bầu trời mới!', '+{0}% coins for ever': '+{0}% xu mãi mãi',
+    // flight and result
+    'Goal done!': 'Xong mục tiêu!', '{0} goals done!': 'Xong {0} mục tiêu!', '+{0} coins': '+{0} xu', ' (gift ×3)': ' (quà ×3)', 'Goal: {0}': 'Mục tiêu: {0}', 'New best!': 'Kỷ lục mới!', '{0} short of your best': 'Còn kém kỷ lục {0}', '{0} more to {1}': 'Còn {0} nữa tới {1}', 'Golden!': 'Vàng!', 'New!': 'Mới!', 'Level up!': 'Lên cấp!', 'Golden {0}': '{0} vàng', '  NEW': '  MỚI', 'Whoosh!': 'Vù!', 'Swoop!': 'Vút!', 'New land! Rarer skylings live here': 'Vùng đất mới! Thú mây ở đây hiếm hơn', 'Getting sleepy...': 'Buồn ngủ quá...', 'BEST': 'KỶ LỤC',
+    // egg, gift, return
+    'You found an egg!': 'Bạn tìm thấy một quả trứng!', 'It hatches tomorrow': 'Ngày mai trứng nở', 'Gift: ×3 coins!': 'Quà: ×3 xu!', 'Hatches tomorrow': 'Mai sẽ nở', 'Your next flight pays ×3.': 'Lượt bay tới được ×3 xu.', 'earned while you were away': 'kiếm được khi bạn đi vắng', 'A gift for a new day!': 'Quà cho ngày mới!', 'Your skylings earned <b class="sum">{0}</b> coins while you were away.': 'Thú mây kiếm được <b class="sum">{0}</b> xu khi bạn đi vắng.', 'Golden {0}!': '{0} vàng!', '{0}, +{1}% coins for ever.': '{0}, +{1}% xu mãi mãi.', 'A new egg is warm already and hatches tomorrow.': 'Một quả trứng mới đang ấm và mai sẽ nở.', 'Your egg hatched!': 'Trứng nở rồi!', 'Welcome back!': 'Mừng bạn trở lại!', 'Lovely!': 'Tuyệt!',
+    // data.js
+    'Meadow': 'Đồng Cỏ', 'Orchard': 'Vườn Quả', 'Red Canyon': 'Hẻm Núi Đỏ', 'Blue Bay': 'Vịnh Xanh', 'Snow Peaks': 'Đỉnh Tuyết', 'Firefly Night': 'Đêm Đom Đóm', 'Volcano': 'Núi Lửa', 'Candy Clouds': 'Mây Kẹo', 'The Stars': 'Các Vì Sao',
+    'Common': 'Thường', 'Uncommon': 'Ít gặp', 'Rare': 'Hiếm', 'Epic': 'Sử thi', 'Legendary': 'Huyền thoại', 'Mythic': 'Thần thoại',
+    'Slingshot': 'Ná bắn', 'Faster fling': 'Bắn nhanh hơn', 'Wings': 'Đôi cánh', 'Glides further': 'Lượn xa hơn', 'Smooth fur': 'Lông mượt', 'Keeps its speed': 'Giữ được tốc độ', 'Springy feet': 'Chân lò xo', 'Bounces more': 'Nảy nhiều hơn', 'Big net': 'Lưới lớn', 'Catches from further away': 'Bắt được từ xa hơn', 'Lucky acorn': 'Hạt dẻ may mắn', 'More rare skylings': 'Gặp thú mây hiếm hơn', 'Cosy home': 'Tổ ấm', 'Skylings earn more': 'Thú mây kiếm nhiều xu hơn',
+  };
+  const W = g.Words = {
+    VI, lang: 'en', get face() { return W.lang === 'vi' ? '"Baloo 2"' : '"Lilita One"'; },
+    // Vietnamese writes 1.500 and 2,5
+    number: x => W.lang === 'vi' ? x.replace(/[.,]/g, c => c === '.' ? ',' : '.') : x,
+  };
+  g.T = (en, ...a) => (W.lang === 'vi' && VI[en] || en).replace(/\{(\d)\}/g, (_, i) => a[i]);
+  if (typeof module !== 'undefined') module.exports = W;
+})(globalThis);
