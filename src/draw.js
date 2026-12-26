@@ -1,6 +1,8 @@
 // All pictures, drawn in code. Sizes are in pixels; the caller scales.
 (function (g) {
   const { LANDS, RARITY, PETS } = g.Data, TAU = Math.PI * 2;
+  // Browsers without rounded rectangles (Safari before 16, Chrome before 99)
+  const C2 = g.CanvasRenderingContext2D; if (C2 && !C2.prototype.roundRect) C2.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
   const hash = n => { let x = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); x = Math.imul(x ^ x >>> 15, 0x85ebca6b); return ((x ^ x >>> 13) >>> 0) / 4294967296; };
   const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), mix = (a, b, t) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`; };
   const oval = (c, x, y, rx, ry, a = 0) => { c.beginPath(); c.ellipse(x, y, Math.abs(rx), Math.abs(ry), a, 0, TAU); };
