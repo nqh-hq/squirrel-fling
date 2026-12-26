@@ -1,14 +1,14 @@
 // One flight, in fixed steps of 1/120 s, so that it is the same on every screen. No screen code.
 (function (g) {
   const { LANDS, PETS } = g.Data || require('./data.js'), L = g.Logic || require('./logic.js');
-  const STEP = 1 / 120, G = 12;
+  const STEP = 1 / 120, G = 12, HELP = 400 /* metres: until the best flight is this long, a mushroom helps */;
 
   // How much of the world is in view at a speed. Things grow with the view, so they always look the same size.
   const view = v => 34 + Math.max(0, v - 12) * 1.5;
 
   function start(s, pull, angle, rnd) {   // pull 0..1, angle in radians
     const p = L.power(s), v = p.speed * (.55 + .45 * pull);
-    const f = { p, x: 0, y: 2.2, vx: v * Math.cos(angle), vy: v * Math.sin(angle), v0: v, t: 0, open: false, over: false, slide: false, w: view(v), items: [], nextAir: 14, nextGround: 26, coins: 0, caught: [], rings: 0, bounces: 0, shrooms: 0, swoops: 0, dive: 0, tired: 0, top: 0, ev: [], rnd, id: 0, sinceCatch: 0, lure: null, help: s.flights < 3 };
+    const f = { p, x: 0, y: 2.2, vx: v * Math.cos(angle), vy: v * Math.sin(angle), v0: v, t: 0, open: false, over: false, slide: false, w: view(v), items: [], nextAir: 14, nextGround: 26, coins: 0, caught: [], rings: 0, bounces: 0, shrooms: 0, swoops: 0, dive: 0, tired: 0, top: 0, ev: [], rnd, id: 0, sinceCatch: 0, lure: null, help: s.best < HELP };
     // The first flight always meets a skyling, so the player sees at once what the game is about.
     if (!s.flights) { const T = Math.min(1.1, .55 + f.vy / G * .5), px = f.vx * T; f.items.push({ n: ++f.id, k: 'pet', x: px, y: Math.max(1.6, 2.2 + f.vy * T - .5 * G * T * T + .6), pet: 0, golden: false, ph: 0 }); f.lure = f.items[0]; f.nextAir = px + 9; }
     fill(s, f); return f;
@@ -63,7 +63,7 @@
 
   function touch(f) {
     f.y = 0; const u = f.w / 34, hit = -f.vy; let sh = f.items.find(i => i.k === 'shroom' && !i.gone && Math.abs(i.x - f.x) < 2.6 * u * Math.sqrt(f.p.net));
-    if (f.help && !sh) { sh = { n: ++f.id, k: 'shroom', x: f.x, y: 0 }; f.items = f.items.filter(i => i.k !== 'shroom' || Math.abs(i.x - f.x) > 6 * u); f.items.push(sh); } f.help = false;   // in the first three flights a mushroom springs up under the first landing
+    if (f.help && !sh) { sh = { n: ++f.id, k: 'shroom', x: f.x, y: 0 }; f.items = f.items.filter(i => i.k !== 'shroom' || Math.abs(i.x - f.x) > 6 * u); f.items.push(sh); } f.help = false;   // for a new player a mushroom springs up under the first landing
     if (sh) { sh.gone = f.t; const q = Math.pow(.88, f.shrooms++); f.vy = Math.max(hit * (.55 + f.p.bounce * .5), (f.v0 * .3 + 5) * q); f.vx += (f.v0 * .08 + 2) * q; f.bounces++; f.ev.push({ k: 'shroom', x: sh.x }); return; }
     if (hit * f.p.bounce > 2.4 && f.vx > 3) { f.vy = hit * f.p.bounce; f.vx *= .42 + f.p.bounce * .4; f.bounces++; f.ev.push({ k: 'bump', x: f.x, hit }); return; }
     f.vy = 0; f.slide = true; f.ev.push({ k: 'slide', x: f.x });
