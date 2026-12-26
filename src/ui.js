@@ -124,6 +124,7 @@
   let drag = null, tick0 = 0; const holds = new Set(), press = (id, on) => { if (on) holds.add(id); else holds.delete(id); open = mode === 'fly' && holds.size > 0; };   // the wings stay open while any finger or key is down
   addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; aim = aimFrom(e.clientX, e.clientY); if (mode === 'done' && (aim.pull >= drag.least || t - ended > READ)) home(); if (Math.abs(aim.pull - tick0) > .09) { tick0 = aim.pull; Sound.play('stretch', aim.pull); } });
   const up = e => { press(e.pointerId, false); if (drag && drag.id === e.pointerId) { const least = drag.least; drag = null; const a = aim; aim = null; if (a && a.pull >= least && e.type === 'pointerup') release(a.pull, a.a); } };
+  for (const ev of ['pointerup', 'click']) addEventListener(ev, () => { if (live) Sound.wake(); }, true);   // browsers let a finger start sound only when it is lifted, not when it comes down
   addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
   const GO = [' ', 'ArrowUp', 'w', 'W']; addEventListener('keydown', e => { if (!live || !$('veil').hidden) return; if (e.key === 'Escape') { drag = aim = null; charge = pressed = 0; } if (!GO.includes(e.key)) return; if (document.activeElement && document.activeElement.closest && document.activeElement.closest('button') && mode === 'home') return; e.preventDefault(); Sound.wake(); if (e.repeat) return; if (mode === 'fly') press(e.code, true); else if (mode === 'done') { if (t - ended > .5) pressed = t; if (t - ended > READ) home(); } else { charge = .001; least = 0; } });
   addEventListener('keyup', e => { if (!GO.includes(e.key)) return; if (mode === 'fly') press(e.code, false); else { pressed = 0; if (charge) { const p = aim ? aim.pull : 0, short = charge < least; charge = 0; if (short) aim = null; else release(Math.max(.2, p), .7); } } });
@@ -141,7 +142,7 @@
   $('tu').onclick = () => show('ups'); $('tp').onclick = () => show('pets'); $('ts').onclick = () => show('sky');
   const speaker = () => { $('snd').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${Sound.on ? '<path d="M16.5 9q2 3 0 6M19 6.500q4 5.500 0 11"/>' : '<path d="m17 9 5 6m0-6-5 6"/>'}</svg>`; }; $('snd').onclick = () => { Sound.set(!Sound.on); Sound.wake(); s.sound = Sound.on ? 1 : 0; speaker(); save(); };
 
-  // The button shows the other language. Without a choice, the browser's own language decides
+  // The button shows the other language. Without a choice, the site's language decides, and where there is no site the browser's
   function speak(lang) {
     Words.lang = lang; document.documentElement.lang = lang; $('lang').textContent = lang === 'vi' ? 'EN' : 'VI'; $('lang').setAttribute('aria-label', lang === 'vi' ? 'English' : 'Tiếng Việt'); $('how').setAttribute('aria-label', T('How to play')); $('snd').setAttribute('aria-label', T('Sound'));
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = T(e.dataset.t); D.lettering(); ups(); show(tab); if (mode === 'home') coach();
@@ -221,6 +222,6 @@
   s = L.create(Date.now()); document.body.classList.add('away'); $('panel').inert = $('hud').hidden = true;
   requestAnimationFrame(function still(q) { if (live) return; requestAnimationFrame(still); if (then) t += Math.min(.1, (q - then) / 1000); else fit(); then = q; camera(1); paint(0); });
   Portal.ready.then(() => {
-    const r = read(); s = (r && r.s) || L.create(Date.now()); live = true; $('hud').hidden = false; Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(navigator.language || '') ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
+    const r = read(); s = (r && r.s) || L.create(Date.now()); live = true; $('hud').hidden = false; Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(Portal.locale === null ? navigator.language || '' : Portal.locale) ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
   });
 }
