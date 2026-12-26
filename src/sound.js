@@ -3,9 +3,9 @@
   let ctx, out, mus, noise, on = true, wind, windGain, beat = 0, next = 0, timer, mood = 0;
   function wake() {
     if (ctx) { if (ctx.state === 'suspended' && on) ctx.resume(); return; } const A = g.AudioContext || g.webkitAudioContext; if (!A) return;
-    ctx = new A(); out = ctx.createGain(); out.gain.value = on ? .5 : 0; out.connect(ctx.destination); mus = ctx.createGain(); mus.gain.value = .16; mus.connect(out);
+    try { ctx = new A(); out = ctx.createGain(); out.gain.value = on ? .5 : 0; out.connect(ctx.destination); mus = ctx.createGain(); mus.gain.value = .16; mus.connect(out);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    wind = ctx.createBufferSource(); wind.buffer = noise; wind.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = .6; windGain = ctx.createGain(); windGain.gain.value = 0; wind.connect(f).connect(windGain).connect(out); wind.start(); next = ctx.currentTime + .2; timer = setInterval(music, 120);
+    wind = ctx.createBufferSource(); wind.buffer = noise; wind.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = .6; windGain = ctx.createGain(); windGain.gain.value = 0; wind.connect(f).connect(windGain).connect(out); wind.start(); next = ctx.currentTime + .2; timer = setInterval(music, 120); } catch (e) { const half = ctx; ctx = null; try { half && half.close(); } catch (e) { /* silence, but the game plays */ } }
   }
   const ok = () => on && ctx && ctx.state === 'running';
   function env(v, t, len, to) { const e = ctx.createGain(); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(v, t + .008); e.gain.exponentialRampToValueAtTime(.0001, t + len); e.connect(to || out); return e; }
@@ -20,5 +20,6 @@
     pet(r) { [659, 784, 988, 1319].slice(0, 2 + Math.min(2, r)).forEach((f, i) => tone('triangle', f, .2, .28, i * .07)); if (r > 2) [1568, 1976, 2349, 2637].forEach((f, i) => tone('sine', f, .1, .5, .25 + i * .08)); }, shroom() { tone('sine', 160, .5, .32, 0, 620); }, bump() { hiss('lowpass', 420, .7, .5, .12); tone('sine', 120, .35, .12, 0, 60); }, swoop() { hiss('bandpass', 1400, .9, .4, .5); tone('sawtooth', 220, .05, .35, 0, 880); },
     slide() { hiss('lowpass', 700, .6, .35, .5); }, buy() { tone('triangle', 523, .22, .1); tone('triangle', 784, .22, .18, .07); }, no() { tone('triangle', 180, .16, .12, 0, 140); }, land() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, .2, .5, i * .09)); }, goal() { [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, .05, .2, i * .07)); }, sky() { for (let i = 0; i < 12; i++) tone('sine', 392 * Math.pow(2, i * 2 / 12), .12, .7, i * .08); },
   };
-  g.Sound = { wake, play(n, ...a) { if (ok()) try { S[n](...a); } catch (e) { /* never worth a crash */ } }, set(v) { on = v; if (ctx) { out.gain.setTargetAtTime(v ? .5 : 0, ctx.currentTime, .03); } }, get on() { return on; }, wind(v) { if (ctx) windGain.gain.setTargetAtTime(v, ctx.currentTime, .12); }, mood(i) { mood = i; }, pause(p) { if (ctx) p ? ctx.suspend() : on && ctx.resume(); } };
+  const safe = f => (...a) => { try { f(...a); } catch (e) { /* never worth a crash */ } };
+  g.Sound = { wake: safe(wake), play: safe((n, ...a) => { if (ok()) S[n](...a); }), set: safe(v => { on = v; if (ctx) { out.gain.setTargetAtTime(v ? .5 : 0, ctx.currentTime, .03); } }), get on() { return on; }, wind: safe(v => { if (ctx) windGain.gain.setTargetAtTime(v, ctx.currentTime, .12); }), mood(i) { mood = i; }, pause: safe(p => { if (ctx) p ? ctx.suspend() : on && ctx.resume(); }) };
 })(globalThis);

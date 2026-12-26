@@ -83,6 +83,37 @@
     } catch (e) { return null; }
   }
 
-  g.Logic = { SKY_FROM, EGG, AWAY_RATE, create, landAt, feather, level, petPlus, bonus, income, price, buy, power, roll, metres, coinWorth, land, goal, goals, done, goalPay, claim, skyGain, newSky, tick, away, gift, hatch, load };
+  // Text that cannot be read as a whole, for example cut short: every field that is whole by itself, and the whole entries of a list that is not
+  function pick(x, d) {
+    const s = {}; for (const k in d) { const m = x.match(new RegExp(`"${k}":(?:(-?\\d[\\d.e+-]*|"[^"\\\\]*")(?=[,}])|(\\[[^[\\]]*\\])(?=,"|\\})|(\\{[^{}]*\\}?))`)); if (!m) continue; try { s[k] = JSON.parse(m[1] || m[2] || m[3]); } catch (e) { if (m[3]) s[k] = Object.fromEntries([...m[3].matchAll(/"(\w+)":(\d+)(?=[,}])/g)].map(q => [q[1], +q[2]])); } } return s;
+  }
+  const OF = { far: 'best', pets: 'pets', up: 'bought', bounce: 'bounces', rings: 'rings', rare: 'rare', sky: 'skies' }, isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  // A save as load() gives it, but a damaged one is mended: a field that cannot be known gets the lowest value that is certain, so that nobody gains by it.
+  // { s: the save, or null if nothing in it can be used, hurt: its text is worth keeping }
+  function mend(x, now) {
+    const good = load(x, now), d = create(now), out = { ...d, up: { ...d.up }, pets: {}, gold: {}, ahead: [] }, bad = new Set(), num = v => typeof v === 'number' && isFinite(v) && v >= 0; let s, torn = false;
+    try { s = typeof x === 'string' ? JSON.parse(x) : x; } catch (e) { s = pick(x, d); torn = true; }
+    // Every version has written goal, and ahead together with dived. Without them, or with a name nobody wrote, whatever is missing is lost
+    const cut = torn || (isMap(s) && (!('goal' in s) || ('dived' in s && !('ahead' in s)) || Object.keys(s).some(k => !(k in d))));
+    if (good && !cut && Object.keys(s).every(k => (s[k] && typeof s[k] === 'object' ? typeof good[k] === 'object' && Array.isArray(s[k]) === Array.isArray(good[k]) && Object.keys(s[k]).every(q => s[k][q] === good[k][q]) : s[k] === good[k]))) return { s: good, hurt: false };
+    if (!isMap(s) || (typeof s.v === 'number' && s.v !== 1) || !Object.keys(d).some(k => k !== 'v' && k in s)) return { s: null, hurt: true };
+    const gone = k => k in s || cut;   // a field missing in a whole text is only an older save
+    for (const k in d) if (typeof d[k] === 'number' && k !== 'v' && k !== 'rare') { if (num(s[k])) out[k] = s[k]; else if (gone(k)) bad.add(k); }
+    if (isMap(s.pets)) { for (const id in s.pets) if (/^\d+$/.test(id) && PETS[id]) { const n = s.pets[id], ok = Number.isInteger(n) && n > 0; out.pets[id] = ok ? n : 1; if (!ok) bad.add('pets'); } if (torn) bad.add('pets'); } else if (gone('pets')) bad.add('pets');
+    if (isMap(s.gold)) for (const id in s.gold) if (out.pets[id]) out.gold[id] = 1;
+    // In the first sky every upgrade ever bought is still there, so a single lost level can be counted
+    const first = !out.skies && !out.feathers && !bad.has('skies') && !bad.has('feathers'), ups = isMap(s.up) ? s.up : {}, odd = Object.keys(d.up).filter(k => { const n = ups[k]; if (Number.isInteger(n) && n >= 0 && n <= UPGRADES[k].max) { out.up[k] = n; return false; } return k in ups || (isMap(s.up) ? cut : gone('up')); }), sum = Object.values(out.up).reduce((a, b) => a + b);
+    if (odd.length === 1 && first && !bad.has('bought')) out.up[odd[0]] = Math.max(0, Math.min(UPGRADES[odd[0]].max, Math.floor(out.bought) - sum));
+    if (bad.has('best')) out.best = out.skyBest; if (bad.has('skyBest') && first) out.skyBest = out.best; if (bad.has('bought')) out.bought = sum; if (bad.has('flights') && (out.best || Object.keys(out.pets).length)) out.flights = 1;
+    if (bad.has('feathers')) out.feathers = 5 * Math.floor(out.skies); else if (bad.has('skies') && out.feathers) out.skies = 1;   // a new sky gives 5 or more
+    if (bad.has('dived') || !('dived' in s)) out.dived = out.best >= 400 ? 1 : 0; if (typeof s.day === 'string') out.day = s.day;
+    if (Number.isInteger(s.rare) && s.rare >= -1 && s.rare < 6) out.rare = s.rare; else { out.rare = Math.max(-1, ...Object.keys(out.pets).map(id => PETS[id].rarity)); if (bad.has('pets')) bad.add('rare'); }
+    // Goals. When it is not known which were paid, those already met count as paid, and so do the earlier ones of a kind whose progress is lost
+    out.goal = Math.min(GOALS.length, Math.floor(out.goal)); const list = Array.isArray(s.ahead) ? s.ahead : [], ahead = new Set(list.filter(i => Number.isInteger(i) && i > out.goal && i < GOALS.length));
+    if (bad.has('goal') || ahead.size < list.length || (gone('ahead') && !Array.isArray(s.ahead))) { const met = GOALS.map(([k, n]) => progress(out, k) >= n), top = met.lastIndexOf(true); GOALS.forEach(([k], i) => { if (i < out.goal || met[i] || (i < top && bad.has(OF[k]))) ahead.add(i); }); while (ahead.has(out.goal)) out.goal++; }
+    out.ahead = [...ahead].filter(i => i > out.goal); return { s: out, hurt: true };
+  }
+
+  g.Logic = { SKY_FROM, EGG, AWAY_RATE, create, landAt, feather, level, petPlus, bonus, income, price, buy, power, roll, metres, coinWorth, land, goal, goals, done, goalPay, claim, skyGain, newSky, tick, away, gift, hatch, load, mend };
   if (typeof module !== 'undefined') module.exports = g.Logic;
 })(globalThis);
