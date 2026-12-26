@@ -2,11 +2,13 @@
 {
   const { LANDS, RARITY, PETS, UPGRADES } = Data, L = Logic, F = Flight, D = Draw, $ = id => document.getElementById(id), cv = $('c'), c = cv.getContext('2d', { alpha: false }), KEY = 'squirrel-fling-1';
   const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let s, f = null, mode = 'home', open = false, aim = null, W = 1, H = 1, side = 0, dpr = 1, t = 0, bits = [], texts = [], shake = 0, cam = { x: -9, y: 0, k: 20, u: 1 }, coinRun = 0, coinAt = 0, tab = 'ups', bonus = 1, landSeen = 0, practice = false, step = 0, heldFor = 0, shut = false, taught = 0, chase = null, ended = 0, news = 0, rnd = Math.random, picked = -1, lastSave = 0, charge = 0;
+  let s, f = null, mode = 'home', open = false, aim = null, W = 1, H = 1, side = 0, dpr = 1, t = 0, bits = [], texts = [], shake = 0, cam = { x: -9, y: 0, k: 20, u: 1 }, coinRun = 0, coinAt = 0, tab = 'ups', bonus = 1, landSeen = 0, live = false /* the save is there */, practice = true, step = 0, heldFor = 0, shut = false, taught = 0, chase = null, ended = 0, news = 0, rnd = Math.random, picked = -1, lastSave = 0, charge = 0;
   const en = n => { n = Math.floor(n); if (n < 10000) return n.toLocaleString('en-US'); const u = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'], i = Math.min(u.length - 1, Math.floor(Math.log10(n) / 3)), v = n / Math.pow(1000, i); return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + u[i]; }, short = n => Words.number(en(n));
   const rate = n => n < 10 ? Words.number(n.toFixed(1)) : short(n), far = m => Words.number(m < 10000 ? Math.floor(m).toLocaleString('en-US') + ' m' : (m / 1000).toFixed(1) + ' km');
-  // Another tab may have played on. Time played decides, as a new sky lowers coins and upgrades; with the same time, the later one
-  const further = () => { const x = Portal.get(KEY), o = x ? L.load(x, Date.now()) : null; return x === undefined ? undefined : o && (o.secs > s.secs || (o.secs === s.secs && o.last > s.last)) ? o : null; };
+  // The save, mended if it is damaged; the damaged text stays under a second name. { s, hurt }. null: none. undefined: it could not be read
+  let kept = ''; const read = () => { const x = Portal.get(KEY); if (!x) return x === undefined ? x : null; const r = L.mend(x, Date.now()); if (r.hurt && x !== kept) Portal.set(KEY + '-old', kept = x); return r; };
+  // Another tab may have played on. Time played decides, as a new sky lowers coins and upgrades; with the same time, the later one, but never a damaged one: when it was saved may be a guess
+  const further = () => { const r = read(), o = r && r.s; return r === undefined ? undefined : o && (o.secs > s.secs || (!r.hurt && o.secs === s.secs && o.last > s.last)) ? o : null; };
   const save = () => { lastSave = Date.now(); if (further() !== null) return; s.last = Date.now(); Portal.set(KEY, JSON.stringify(s)); };   // never over a save that is further along or cannot be read
   function catchUp() { const o = further(); if (!o) return false; const fresh = !s.flights; s = o; Sound.set(!!s.sound); speaker(); if (mode === 'home') { if (practice && fresh && s.flights) { practice = false; setMode('home'); } show(tab === 'sky' && !L.skyGain(s) && !s.skies ? 'ups' : tab); coach(); } refresh(); return true; }
 
@@ -49,11 +51,15 @@
     if (x.k === 'bounce') return T('Bounce {0} times in a flight', n) + tail; if (x.k === 'rings') return (n === 1 ? T('Fly through a wind ring') : T('{0} wind rings in a flight', n)) + tail; if (x.k === 'sky') return (n === 1 ? T('Fly to a new sky') : T('Fly to {0} new skies', n)) + tail;
     const q = RARITY[n].name, kind = T(q).toLowerCase(); return /^[AEIOU]/.test(q) ? T('Catch an {0} skyling', kind) : T('Catch a {0} skyling', kind);
   };
-  const img = (id, gold, dark) => D.petImage(id, gold, dark).toDataURL();
-  function petsPanel() {
+  const pics = new Map(), img = (id, gold, dark) => { const k = id + (gold ? 'g' : '') + (dark ? 'd' : ''); if (!pics.has(k)) pics.set(k, D.petImage(id, gold, dark).toDataURL()); return pics.get(k); };   // making the text of a picture is slow: once each
+  let warm = 0; const warmUp = () => { img(warm, s.gold[warm], !s.pets[warm]); warm = (warm + 1) % PETS.length; };   // one a picture at home, so that Skylings opens at once
+  function petInfo() {
     const n = Object.keys(s.pets).length, p = picked >= 0 ? PETS[picked] : null, have = p && s.pets[p.id];
     const info = !p ? (n ? T('Every skyling adds to all your coins, and together they earn a little at home. Catch more of a kind to raise its level.') : T('Fling the squirrel into the bubbles to catch skylings.')) : have ? `<b>${p.name}</b> · ${T(RARITY[p.rarity].name)}${s.gold[p.id] ? T(' · golden, counts ×3') : ''}<br>${T('Level {0}: +{1}% coins. Next level at {2} caught, you have {3}.', L.level(have), Math.round(L.petPlus(s, p.id) * 100), Math.pow(2, L.level(have)), have)}` : `<b>???</b> · ${T(RARITY[p.rarity].name)}<br>${T('Lives in {0}, from {1}.', T(LANDS[p.land].name), far(LANDS[p.land].from))}`;
-    $('pets').innerHTML = `<div id="pinfo">${info}</div>` + LANDS.map((l, z) => `<h3><span>${s.best >= l.from ? T(l.name) : '???'}</span><span>${far(l.from)}</span></h3><div class="row">${RARITY.map((r, k) => { const id = z * 6 + k, q = s.pets[id]; return `<button type="button" class="pt${q ? '' : ' none'}" data-id="${id}" style="border-color:${q ? r.color : ''}" aria-label="${q ? PETS[id].name : T('Not caught yet')}"><img alt="" src="${img(id, s.gold[id], !q)}">${q ? `<b>${L.level(q)}</b>` : ''}</button>`; }).join('')}</div>`).join('');
+    $('pinfo').innerHTML = info;
+  }
+  function petsPanel() {
+    $('pets').innerHTML = '<div id="pinfo"></div>' + LANDS.map((l, z) => `<h3><span>${s.best >= l.from ? T(l.name) : '???'}</span><span>${far(l.from)}</span></h3><div class="row">${RARITY.map((r, k) => { const id = z * 6 + k, q = s.pets[id]; return `<button type="button" class="pt${q ? '' : ' none'}" data-id="${id}" style="border-color:${q ? r.color : ''}" aria-label="${q ? PETS[id].name : T('Not caught yet')}"><img alt="" src="${img(id, s.gold[id], !q)}">${q ? `<b>${L.level(q)}</b>` : ''}</button>`; }).join('')}</div>`).join(''); petInfo();
   }
   function skyPanel() {
     const n = L.skyGain(s), now = Math.round((L.feather(s) - 1) * 100), then = now + n * 5;
@@ -73,11 +79,12 @@
     const e = $('aim'), text = chase ? (chase.met ? '✓ ' : '') + T('Goal: {0}', goalText({ ...chase, at: Math.min(chase.n, Math.max(0, Math.floor(now(chase)))) })) : ''; if (e.textContent !== text) e.textContent = text; e.classList.toggle('won', !!(chase && chase.met));
   }
   function release(pull, angle) {
-    if (mode !== 'home' || pull < (practice ? ENOUGH : .12)) { aim = null; return; } aim = null; charge = 0; holds.clear(); $('res').replaceChildren(); $('big').replaceChildren(); hint(''); step = practice ? 3 : 0; heldFor = 0; shut = false; taught = 0; chase = null; nice = 0; bonus = s.gifts > 0 ? 3 : 1; if (s.gifts > 0) s.gifts--;
+    if (mode !== 'home' || pull < (practice ? ENOUGH : .12)) { aim = null; return; } aim = null; charge = 0; holds.clear(); $('res').replaceChildren(); $('big').replaceChildren(); hint(''); step = practice ? 3 : 0; heldFor = 0; shut = false; taught = 0; chase = null; nice = 0; bonus = s.gifts > 0 ? 3 : 1;
     f = F.start(s, Math.min(1, pull), angle, rnd); f.help = f.help || practice; acc = 0; open = false; coinRun = 0; landSeen = 0; setMode('fly'); Sound.play('fling'); Portal.start(); shake = .25; burst(0, 2, 14, ['#fff', '#ffe27a', '#c9f0ff'], 9);
   }
   function finish() {
-    Sound.wind(0); mode = 'done'; practice = waiting = false; step = 0; $('dist').hidden = true; $('big').replaceChildren(); ended = t; Portal.stop(); const r = L.land(s, F.result(f), bonus);
+    Sound.wind(0); mode = 'done'; practice = waiting = false; step = 0; $('dist').hidden = true; $('big').replaceChildren(); ended = t; Portal.stop(); if (bonus > 1 && s.gifts > 0) s.gifts = Math.max(0, s.gifts - 1); else bonus = 1;   // the gift is used here, so that leaving in flight does not lose it
+    const r = L.land(s, F.result(f), bonus);
     // Distance, coins (with those of the goals), one next aim. The news among the creatures below
     const record = r.record && s.flights > 1, next = LANDS.find(l => l.from > s.best), won = claim(true), add = (to, tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; e.style.animationDelay = to.children.length * .12 + 's'; to.append(e); return e; }, res = $('res'); res.replaceChildren();
     add(res, 'b', '', far(r.m)); if (record || won.n) { const tags = add(res, 'div', 'tags', ''); if (record) { Sound.play('land'); add(tags, 'span', 'best', T('New best!')); } if (won.n) add(tags, 'span', 'won', won.n > 1 ? T('{0} goals done!', won.n) : T('Goal done!')); }
@@ -111,18 +118,18 @@
   // Pulling the wrong way still flings in the first flights, so that nobody is stuck. Later it takes the shot back, as going back to the start does.
   function aimFrom(x, y) { const dx = drag.x - x, dy = y - drag.y, reach = Math.min(W, H) * .24, d = Math.hypot(dx, dy); let a = Math.atan2(dy, dx); const wrong = a < -1 || a > 2.2; if (wrong) a = .7; a = Math.max(.12, Math.min(1.25, a)); return { pull: wrong && s.flights > 1 ? 0 : Math.min(1, d / reach), a }; }
   addEventListener('pointerdown', () => { if (!document.hasFocus()) window.focus(); }, true);   // in a site's frame a press does not bring the keyboard by itself
-  cv.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); Sound.wake(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (mode === 'fly') press(e.pointerId, true); else if (!drag || e.isPrimary) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, least: mode === 'done' ? .3 : 0 }; aim = { pull: 0, a: .7 }; if (mode === 'done' && t - ended > READ) home(); } });   // a pull may begin on the result card, but then a small slip does not fling
+  cv.addEventListener('pointerdown', e => { if (!live || e.button > 0) return; e.preventDefault(); Sound.wake(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (mode === 'fly') press(e.pointerId, true); else if (!drag || e.isPrimary) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, least: mode === 'done' ? .3 : 0 }; aim = { pull: 0, a: .7 }; if (mode === 'done' && t - ended > READ) home(); } });   // a pull may begin on the result card, but then a small slip does not fling
   // The result card: a tap closes it after READ seconds, so that who glides by tapping sees it. A pull, or Space held for SLIP seconds, does not wait
   const READ = 1.2, SLIP = .45; let pressed = 0, least = 0;
   let drag = null, tick0 = 0; const holds = new Set(), press = (id, on) => { if (on) holds.add(id); else holds.delete(id); open = mode === 'fly' && holds.size > 0; };   // the wings stay open while any finger or key is down
   addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; aim = aimFrom(e.clientX, e.clientY); if (mode === 'done' && (aim.pull >= drag.least || t - ended > READ)) home(); if (Math.abs(aim.pull - tick0) > .09) { tick0 = aim.pull; Sound.play('stretch', aim.pull); } });
   const up = e => { press(e.pointerId, false); if (drag && drag.id === e.pointerId) { const least = drag.least; drag = null; const a = aim; aim = null; if (a && a.pull >= least && e.type === 'pointerup') release(a.pull, a.a); } };
   addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
-  const GO = [' ', 'ArrowUp', 'w', 'W']; addEventListener('keydown', e => { if (!$('veil').hidden) return; if (e.key === 'Escape') { drag = aim = null; charge = pressed = 0; } if (!GO.includes(e.key)) return; if (document.activeElement && document.activeElement.closest && document.activeElement.closest('button') && mode === 'home') return; e.preventDefault(); Sound.wake(); if (e.repeat) return; if (mode === 'fly') press(e.code, true); else if (mode === 'done') { if (t - ended > .5) pressed = t; if (t - ended > READ) home(); } else { charge = .001; least = 0; } });
+  const GO = [' ', 'ArrowUp', 'w', 'W']; addEventListener('keydown', e => { if (!live || !$('veil').hidden) return; if (e.key === 'Escape') { drag = aim = null; charge = pressed = 0; } if (!GO.includes(e.key)) return; if (document.activeElement && document.activeElement.closest && document.activeElement.closest('button') && mode === 'home') return; e.preventDefault(); Sound.wake(); if (e.repeat) return; if (mode === 'fly') press(e.code, true); else if (mode === 'done') { if (t - ended > .5) pressed = t; if (t - ended > READ) home(); } else { charge = .001; least = 0; } });
   addEventListener('keyup', e => { if (!GO.includes(e.key)) return; if (mode === 'fly') press(e.code, false); else { pressed = 0; if (charge) { const p = aim ? aim.pull : 0, short = charge < least; charge = 0; if (short) aim = null; else release(Math.max(.2, p), .7); } } });
   const unhold = () => { holds.clear(); open = false; if (step === 4) { step = 3; heldFor = 0; } };   // losing the window or opening the help is not letting go: the practice asks again
   addEventListener('blur', () => { unhold(); charge = pressed = 0; drag = aim = null; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); Sound.pause(true); } else { catchUp(); Sound.pause(false); back(); setTimeout(catchUp, 500); } });   // once more: the tab that was left may save a moment later
+  document.addEventListener('visibilitychange', () => { if (!live) return; if (document.hidden) { save(); Sound.pause(true); } else { catchUp(); Sound.pause(false); back(); setTimeout(catchUp, 500); } });   // once more: the tab that was left may save a moment later
   let rep = 0, repOn = '', held = false; const stopBuy = () => { clearInterval(rep); rep = 0; };
   function purchase(k) { if (mode !== 'home') return stopBuy(); const e = $('ups').querySelector(`[data-k=${k}]`); if (!L.buy(s, k)) { Sound.play('no'); stopBuy(); if (!reduce && L.price(s, k) < Infinity && e.animate) e.lastChild.animate([0, -5, 5, -3, 0].map(x => ({ transform: `translateX(${x}px)` })), 280); return; } Sound.play('buy'); e.classList.remove('hit'); e.offsetWidth; e.classList.add('hit'); claim(); refresh(); if (Date.now() - lastSave > 1000) save(); coach(); }
   $('ups').addEventListener('pointerdown', e => { const b = e.target.closest('.up'); if (!b || e.button > 0) return; Sound.wake(); stopBuy(); held = false; const k = repOn = b.dataset.k; rep = setTimeout(() => { held = true; rep = setInterval(() => purchase(k), 110); }, 420); });
@@ -130,7 +137,7 @@
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) addEventListener(ev, stopBuy); $('ups').addEventListener('scroll', stopBuy);
   $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b && !(held && e.detail)) purchase(b.dataset.k); held = false; });   // detail 0: a key, not the end of a long press
   $('panel').addEventListener('mousedown', e => { if (e.target.closest('button')) { e.preventDefault(); document.activeElement.blur(); } });   // the mouse leaves no button chosen, so Space flings and does not buy again
-  $('pets').addEventListener('click', e => { const b = e.target.closest('.pt'); if (b) { picked = +b.dataset.id; const y = $('pets').scrollTop; petsPanel(); $('pets').scrollTop = y; } });
+  $('pets').addEventListener('click', e => { const b = e.target.closest('.pt'); if (b) { picked = +b.dataset.id; petInfo(); } });
   $('tu').onclick = () => show('ups'); $('tp').onclick = () => show('pets'); $('ts').onclick = () => show('sky');
   const speaker = () => { $('snd').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${Sound.on ? '<path d="M16.5 9q2 3 0 6M19 6.500q4 5.500 0 11"/>' : '<path d="m17 9 5 6m0-6-5 6"/>'}</svg>`; }; $('snd').onclick = () => { Sound.set(!Sound.on); Sound.wake(); s.sound = Sound.on ? 1 : 0; speaker(); save(); };
 
@@ -168,7 +175,7 @@
       } }
     else {
       if (charge) { charge += dt; aim = { pull: .5 - .5 * Math.cos(charge * 2.6), a: .7 }; }
-      const demo = !aim && mode === 'home' && (practice || (s.flights < 2 && !mustBuy())) && $('veil').hidden, dq = (t % 2.6) / 2.6, dp = dq < .5 ? 1 - Math.pow(1 - dq / .5, 2) : dq < .72 ? 1 : Math.max(0, 1 - (dq - .72) * 14);
+      const demo = live && !aim && mode === 'home' && (practice || (s.flights < 2 && !mustBuy())) && $('veil').hidden, dq = (t % 2.6) / 2.6, dp = dq < .5 ? 1 - Math.pow(1 - dq / .5, 2) : dq < .72 ? 1 : Math.max(0, 1 - (dq - .72) * 14);
       const p = aim ? aim.pull : demo ? dp * .8 : 0, q = aim ? aim.a : .7, reach = 5.2; sx = -Math.cos(q) * p * reach; sy = 2.2 + 1.5 - Math.sin(q) * p * Math.min(reach, 3.2); st.pull = p; a = -q * Math.min(1, p * 3) * .8; const hand = [X(sx) - px * .3, Y(sy) + px * .2];
       if (p > .12) { const pw = L.power(s), v = pw.speed * (.55 + .45 * p); c.fillStyle = '#ffffffd0'; for (let i = 1; i < 12; i++) { const tt = i * .09 * Math.min(1.6, v / 20), x = v * Math.cos(q) * tt, y = 3 + v * Math.sin(q) * tt - .5 * F.G * tt * tt; if (y < .3) break; D.oval(c, X(x), Y(y), px * (.26 - i * .014), px * (.26 - i * .014)); c.fill(); } }
       D.sling(c, X(0), gy, 1.55 * px, false, hand, s.up.sling); c.save(); c.translate(X(sx), Y(sy)); c.rotate(a); D.squirrel(c, r, st); c.restore(); D.sling(c, X(0), gy, 1.55 * px, true, hand, s.up.sling); if (demo) finger(X(sx), Y(sy), dq < .72, dq < .72 ? Math.min(1, dq * 12) : Math.max(0, 1 - (dq - .72) * 8));
@@ -195,7 +202,7 @@
   function frame(now) {
     requestAnimationFrame(frame); let dt = Math.min(.1, (now - then) / 1000); then = now; if (!(dt > 0)) return; t += dt;
     if (mode === 'fly' && dt < .1) adapt(dt);
-    if ($('veil').hidden) { L.tick(s, dt); if (mode === 'fly') fly(dt); else if (mode === 'home') coach(); else if (mode === 'done' && t - ended > 3.3 + Math.min(6, f.caught.length) * .1) home(); }
+    if ($('veil').hidden) { L.tick(s, dt); if (mode === 'fly') fly(dt); else if (mode === 'home') { coach(); if (!aim) warmUp(); } else if (mode === 'done' && t - ended > 3.3 + Math.min(6, f.caught.length) * .1) home(); }
     if (pressed && mode === 'done' && t - pressed > SLIP) home();
     camera(dt); paint(dt); if (t - shopAt > .2) { shopAt = t; refresh(); if (Date.now() - lastSave > 5000 && mode === 'home') catchUp() || save(); }
   }
@@ -210,7 +217,10 @@
       if (ids[1] !== undefined) D.pet(k, ids[1], 62, 140, 38, s.gold[ids[1]]); if (ids[2] !== undefined) D.pet(k, ids[2], 178, 140, 38, s.gold[ids[2]]); D.pet(k, ids[0], 120, 120, 58, s.gold[ids[0]]);
     }); if (egg) Sound.play('goal');
   }
+  // Until the save is there (a site's kit may take 3 seconds): the meadow and the squirrel, without shop, purse and buttons. This game is never saved
+  s = L.create(Date.now()); document.body.classList.add('away'); $('panel').inert = $('hud').hidden = true;
+  requestAnimationFrame(function still(q) { if (live) return; requestAnimationFrame(still); if (then) t += Math.min(.1, (q - then) / 1000); else fit(); then = q; camera(1); paint(0); });
   Portal.ready.then(() => {
-    s = L.load(Portal.get(KEY), Date.now()) || L.create(Date.now()); Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(navigator.language || '') ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
+    const r = read(); s = (r && r.s) || L.create(Date.now()); live = true; $('hud').hidden = false; Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(navigator.language || '') ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
   });
 }
