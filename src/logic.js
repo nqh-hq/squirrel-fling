@@ -1,9 +1,9 @@
 // Coins, upgrades, collection, goals and saving. No screen code.
 (function (g) {
   const { LANDS, RARITY, PETS, UPGRADES, GOALS } = g.Data || require('./data.js');
-  const SKY_FROM = 2200, EGG = 5 /* flights before there is an egg at home */, AWAY_MAX = 8 * 3600, AWAY_RATE = .3;
+  const SKY_FROM = 2200, EGG = 5 /* flights before there is an egg at home */, AWAY_MAX = 8 * 3600, AWAY_RATE = .3, OPEN = 3 /* goals open at once */;
 
-  const create = now => ({ v: 1, coins: 0, up: { sling: 0, wings: 0, fur: 0, bounce: 0, net: 0, luck: 0, home: 0 }, pets: {}, gold: {}, best: 0, skyBest: 0, flights: 0, feathers: 0, skies: 0, goal: 0, bought: 0, last: now || 0, day: '', gifts: 0, secs: 0, rare: -1, rings: 0, bounces: 0, sound: 1 });
+  const create = now => ({ v: 1, coins: 0, up: { sling: 0, wings: 0, fur: 0, bounce: 0, net: 0, luck: 0, home: 0 }, pets: {}, gold: {}, best: 0, skyBest: 0, flights: 0, feathers: 0, skies: 0, goal: 0 /* the first goal not done */, ahead: [] /* later ones that are */, dived: 0, bought: 0, last: now || 0, day: '', gifts: 0, secs: 0, rare: -1, rings: 0, bounces: 0, sound: 1 });
 
   const landAt = m => { let i = 0; while (i < LANDS.length - 1 && m >= LANDS[i + 1].from) i++; return i; };
   const feather = s => 1 + .05 * s.feathers;                       // each feather: +5% coins
@@ -47,9 +47,10 @@
   }
 
   const progress = (s, k) => ({ far: s.best, pets: Object.keys(s.pets).length, up: s.bought, bounce: s.bounces, rings: s.rings, rare: s.rare, sky: s.skies })[k];
-  const goal = s => GOALS[s.goal] && { k: GOALS[s.goal][0], n: GOALS[s.goal][1], at: Math.min(progress(s, GOALS[s.goal][0]), GOALS[s.goal][1]) };
-  const goalPay = s => Math.round((14 + 9 * s.goal) * Math.pow(1.2, s.goal) * feather(s));
-  function claim(s) { const x = goal(s); if (!x || x.at < x.n) return 0; const c = goalPay(s); s.coins += c; s.goal++; return c; }
+  function goals(s) { const out = []; for (let i = s.goal; i < GOALS.length && out.length < OPEN; i++) if (!s.ahead.includes(i) && !out.some(x => x.k === GOALS[i][0])) out.push({ i, k: GOALS[i][0], n: GOALS[i][1], at: Math.min(progress(s, GOALS[i][0]), GOALS[i][1]) }); return out; }
+  const goal = s => goals(s)[0], done = s => s.goal + s.ahead.length;
+  const goalPay = s => Math.round((14 + 9 * done(s)) * Math.pow(1.2, done(s)) * feather(s));   // by how many are done, so the order does not matter
+  function claim(s) { const x = goals(s).find(x => x.at >= x.n); if (!x) return 0; const c = goalPay(s); s.coins += c; s.ahead.push(x.i); while (s.ahead.includes(s.goal)) { s.ahead = s.ahead.filter(i => i !== s.goal); s.goal++; } return c; }
 
   // A new sky: coins and upgrades go, the collection stays, feathers come
   const skyGain = s => s.skyBest < SKY_FROM ? 0 : Math.floor(5 * Math.pow(s.skyBest / SKY_FROM, .75));
@@ -76,10 +77,12 @@
       for (const k in d.up) { const n = (s.up || {})[k] || 0; if (!Number.isInteger(n) || n < 0 || n > UPGRADES[k].max) return null; out.up[k] = n; }
       for (const id in s.pets || {}) if (PETS[id] && Number.isInteger(s.pets[id]) && s.pets[id] > 0) out.pets[id] = s.pets[id];
       for (const id in s.gold || {}) if (out.pets[id]) out.gold[id] = 1;
-      out.goal = Math.min(GOALS.length, Math.floor(out.goal)); return out;
+      out.goal = Math.min(GOALS.length, Math.floor(out.goal)); out.ahead = Array.isArray(s.ahead) ? [...new Set(s.ahead)].filter(i => Number.isInteger(i) && i > out.goal && i < GOALS.length) : [];
+      if (!('dived' in s)) out.dived = out.best >= 400 ? 1 : 0;   // an older save: nobody gets that far without diving
+      return out;
     } catch (e) { return null; }
   }
 
-  g.Logic = { SKY_FROM, EGG, AWAY_RATE, create, landAt, feather, level, petPlus, bonus, income, price, buy, power, roll, metres, coinWorth, land, goal, goalPay, claim, skyGain, newSky, tick, away, gift, hatch, load };
+  g.Logic = { SKY_FROM, EGG, AWAY_RATE, create, landAt, feather, level, petPlus, bonus, income, price, buy, power, roll, metres, coinWorth, land, goal, goals, done, goalPay, claim, skyGain, newSky, tick, away, gift, hatch, load };
   if (typeof module !== 'undefined') module.exports = g.Logic;
 })(globalThis);

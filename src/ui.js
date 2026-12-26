@@ -2,7 +2,7 @@
 {
   const { LANDS, RARITY, PETS, UPGRADES } = Data, L = Logic, F = Flight, D = Draw, $ = id => document.getElementById(id), cv = $('c'), c = cv.getContext('2d', { alpha: false }), KEY = 'squirrel-fling-1';
   const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let s, f = null, mode = 'home', open = false, aim = null, W = 1, H = 1, side = 0, dpr = 1, t = 0, bits = [], texts = [], shake = 0, cam = { x: -9, y: 0, k: 20, u: 1 }, coinRun = 0, coinAt = 0, tab = 'ups', bonus = 1, landSeen = 0, practice = false, step = 0, heldFor = 0, dived = false, ended = 0, rnd = Math.random, picked = -1, lastSave = 0, charge = 0;
+  let s, f = null, mode = 'home', open = false, aim = null, W = 1, H = 1, side = 0, dpr = 1, t = 0, bits = [], texts = [], shake = 0, cam = { x: -9, y: 0, k: 20, u: 1 }, coinRun = 0, coinAt = 0, tab = 'ups', bonus = 1, landSeen = 0, practice = false, step = 0, heldFor = 0, shut = false, taught = 0, chase = null, ended = 0, news = 0, rnd = Math.random, picked = -1, lastSave = 0, charge = 0;
   const en = n => { n = Math.floor(n); if (n < 10000) return n.toLocaleString('en-US'); const u = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc'], i = Math.min(u.length - 1, Math.floor(Math.log10(n) / 3)), v = n / Math.pow(1000, i); return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + u[i]; }, short = n => Words.number(en(n));
   const rate = n => n < 10 ? Words.number(n.toFixed(1)) : short(n), far = m => Words.number(m < 10000 ? Math.floor(m).toLocaleString('en-US') + ' m' : (m / 1000).toFixed(1) + ' km');
   const save = () => { lastSave = Date.now(); s.last = Date.now(); Portal.set(KEY, JSON.stringify(s)); };
@@ -16,12 +16,13 @@
   /* ---------- words on the screen ---------- */
   function big(a, b) { const e = document.createElement('div'); e.textContent = a; if (b) { const q = document.createElement('small'); q.textContent = b; e.append(q); } $('big').replaceChildren(e); setTimeout(() => e.remove(), reduce ? 1200 : 1500); }
   const hint = (a, b, n) => { const e = $('hint'), key = a ? [Words.lang, a, b, n].join('|') : ''; if (e.dataset.key === key) return; e.dataset.key = key; e.replaceChildren(); if (!a) return; const q = document.createElement('span'), add = (tag, x) => { const o = document.createElement(tag); o.textContent = x; q.append(o); }; if (n) add('i', T('Practice {0} of 4', n)); q.append(T(a)); if (b) add('small', T(b)); e.append(q); };
+  const talking = () => t < news || !!$('big').firstChild;   // at home a message and the next step take turns, never one over the other
   // At home the first flights show one thing to do at a time: practise, buy, fling again
   const mustBuy = () => s.flights > 0 && s.flights < 6 && !s.bought && Object.keys(UPGRADES).some(k => s.coins >= L.price(s, k));
   function coach() {
     const buy = mustBuy(); $('ups').classList.toggle('teach', buy);
     if (practice) { if (aim && aim.pull >= ENOUGH) hint('Now let go!', 'The dots show where you will fly', 2); else hint(aim ? 'Pull further back...' : 'Pull the squirrel back', coarse ? 'Put a finger on it and drag' : 'Drag with the mouse, or hold Space', 1); }
-    else if (buy) hint('Now buy an upgrade!', 'Press a green button'); else if (s.flights < 3) hint('Fling again!', 'Upgrades take you further'); else hint('');
+    else if (talking()) hint(''); else if (buy) hint('Now buy an upgrade!', 'Press a green button'); else if (s.flights < 3) hint('Fling again!', 'Upgrades take you further'); else hint('');
   }
   const float = (text, x, y, col) => { texts.push({ text, x, y, col, t: 0 }); if (texts.length > 14) texts.shift(); };
   function burst(x, y, n, cols, v = 6) { const u = cam.u; for (let i = 0; i < n && bits.length < 170; i++) { const a = Math.random() * 6.3, q = v * u * (.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, r: (.14 + Math.random() * .2) * u, col: cols[i % cols.length], t: .4 + Math.random() * .4, g: 9 * u }); } }
@@ -31,11 +32,12 @@
   function ups() {
     $('ups').innerHTML = Object.entries(UPGRADES).map(([k, u]) => `<button type="button" class="up" data-k="${k}"><svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg><b>${T(u.name)} <span></span></b><small>${T(u.text)}</small><em></em></button>`).join(''); refresh();
   }
+  let goalsNow = '';
   function refresh() {
     $('coins').textContent = short(s.coins); const i = L.income(s); $('rate').textContent = i >= .05 ? `+${rate(i)}/s` : '';
     if (mode !== 'home') return;
     for (const e of $('ups').children) { const k = e.dataset.k, p = L.price(s, k), max = p === Infinity; e.classList.toggle('can', s.coins >= p); e.classList.toggle('max', max); const q = max ? T('MAX') : short(p), lv = s.up[k] ? T('Lv {0}', s.up[k]) : ''; if (e.lastChild.textContent !== q) e.lastChild.textContent = q; const sp = e.querySelector('span'); if (sp.textContent !== lv) sp.textContent = lv; }
-    const x = L.goal(s); $('goal').hidden = !x; if (x) { $('goaltext').textContent = goalText(x); $('goalpay').innerHTML = `<i class="coin"></i>${short(L.goalPay(s))}`; $('goalbar').style.width = 100 * x.at / x.n + '%'; }
+    const all = L.goals(s), html = all.map(x => `<div><u style="width:${Math.max(0, 100 * x.at / x.n).toFixed(0)}%"></u><span>${goalText(x)}</span></div>`).join(''); $('goal').hidden = !all.length; if (html !== goalsNow) { goalsNow = html; $('goaltext').innerHTML = html; } $('goalpay').innerHTML = `<i class="coin"></i>${short(L.goalPay(s))}`;
     $('npets').textContent = `${Object.keys(s.pets).length}/54`; $('ts').hidden = !L.skyGain(s) && !s.skies;
   }
   const goalText = (x, plain) => {
@@ -57,25 +59,33 @@
   }
   function show(x) { tab = x; for (const [b, k] of [['tu', 'ups'], ['tp', 'pets'], ['ts', 'sky']]) { $(b).setAttribute('aria-selected', k === x); $(k).hidden = k !== x; } if (x === 'pets') petsPanel(); if (x === 'sky') skyPanel(); }
   function card(html, btns, draw) { const e = $('card'); e.innerHTML = html + '<div class="btns"></div>'; for (const [text, fn, cls] of btns) { const b = document.createElement('button'); b.type = 'button'; b.className = 'go ' + (cls || ''); b.textContent = text; b.onclick = () => { $('veil').hidden = true; Sound.wake(); fn && fn(); }; e.lastChild.append(b); } $('veil').hidden = false; draw && draw(e.querySelector('canvas')); e.focus({ preventScroll: true }); }
-  function claim(quiet) { let n = 0, c = 0, name = ''; while (true) { const x = L.goal(s), q = L.claim(s); if (!q) break; n++; c += q; name = goalText(x, true); } if (n) { Sound.play('goal'); const e = $('goal'); e.classList.remove('won'); e.offsetWidth; e.classList.add('won'); if (!quiet) setTimeout(() => big(n > 1 ? T('{0} goals done!', n) : T('Goal done!'), (n > 1 ? '' : name + '  ') + T('+{0} coins', short(c))), 250); } return n ? `${n > 1 ? T('{0} goals done!', n) : T('Goal: {0}', name)}  +${short(c)}` : ''; }
+  function claim(quiet) { let n = 0, c = 0, name = ''; while (true) { const x = L.goals(s).find(x => x.at >= x.n), q = L.claim(s); if (!q) break; n++; c += q; name = goalText(x, true); } if (n) { Sound.play('goal'); const e = $('goal'); e.classList.remove('won'); e.offsetWidth; e.classList.add('won'); if (!quiet) { news = t + .5; setTimeout(() => big(n > 1 ? T('{0} goals done!', n) : T('Goal done!'), (n > 1 ? '' : name + '  ') + T('+{0} coins', short(c))), 250); } } return { n, c }; }
 
   /* ---------- flying ---------- */
   function setMode(m) { mode = m; document.body.classList.toggle('away', !shop()); $('dist').hidden = m !== 'fly'; $('panel').inert = !shop(); stopBuy(); document.documentElement.style.setProperty('--side', (shop() ? side : 0) + 'px'); }
+  // One open goal is shown under the distance: the nearest to done of those that can be done in the air, and the next one after it
+  const inAir = x => x.k !== 'up' && x.k !== 'sky', now = x => ({ far: f.x, bounce: f.bounces, rings: f.rings, pets: new Set([...Object.keys(s.pets), ...f.caught.map(q => String(q.id))]).size, rare: Math.max(s.rare, ...f.caught.map(q => PETS[q.id].rarity)) })[x.k];
+  function target() {
+    if (chase && !chase.met && now(chase) >= chase.n) { chase.met = t; Sound.play('goal'); } if (!chase || (chase.met && t - chase.met > 1.6)) { const left = L.goals(s).filter(x => inAir(x) && now(x) < x.n).sort((a, b) => b.at / b.n - a.at / a.n)[0]; if (left) chase = left; }
+    const e = $('aim'), text = chase ? (chase.met ? '✓ ' : '') + T('Goal: {0}', goalText({ ...chase, at: Math.min(chase.n, Math.max(0, Math.floor(now(chase)))) })) : ''; if (e.textContent !== text) e.textContent = text; e.classList.toggle('won', !!(chase && chase.met));
+  }
   function release(pull, angle) {
-    if (mode !== 'home' || pull < (practice ? ENOUGH : .12)) { aim = null; return; } aim = null; charge = 0; holds.clear(); $('res').replaceChildren(); $('big').replaceChildren(); hint(''); step = practice ? 3 : 0; heldFor = 0; nice = 0; bonus = s.gifts > 0 ? 3 : 1; if (s.gifts > 0) s.gifts--;
+    if (mode !== 'home' || pull < (practice ? ENOUGH : .12)) { aim = null; return; } aim = null; charge = 0; holds.clear(); $('res').replaceChildren(); $('big').replaceChildren(); hint(''); step = practice ? 3 : 0; heldFor = 0; shut = false; taught = 0; chase = null; nice = 0; bonus = s.gifts > 0 ? 3 : 1; if (s.gifts > 0) s.gifts--;
     f = F.start(s, Math.min(1, pull), angle, rnd); f.help = f.help || practice; acc = 0; open = false; coinRun = 0; landSeen = 0; setMode('fly'); Sound.play('fling'); Portal.start(); shake = .25; burst(0, 2, 14, ['#fff', '#ffe27a', '#c9f0ff'], 9);
   }
   function finish() {
     Sound.wind(0); mode = 'done'; practice = waiting = false; step = 0; $('dist').hidden = true; $('big').replaceChildren(); ended = t; Portal.stop(); const r = L.land(s, F.result(f), bonus);
-    const record = r.record && s.flights > 1, next = LANDS.find(l => l.from > s.best), lines = [['b', '', far(r.m)]]; if (record) { Sound.play('land'); lines.push(['span', 'best', T('New best!')]); }
-    lines.push(['span', 'pay', T('+{0} coins', short(r.coins)) + (bonus > 1 ? T(' (gift ×3)') : '')]); const won = claim(true); if (won) lines.push(['span', 'won', won]); if (r.m < s.best) lines.push(['span', '', T('{0} short of your best', far(s.best - r.m))]); else if (next) lines.push(['span', '', T('{0} more to {1}', far(next.from - s.best), T(next.name))]);
-    $('res').replaceChildren(...lines.map(([tag, cls, text], i) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; e.style.animationDelay = i * .12 + 's'; return e; }));
-    const best = [...r.got].sort((a, b) => (b.isNew - a.isNew) || (b.golden || 0) - (a.golden || 0) || PETS[b.id].rarity - PETS[a.id].rarity).slice(0, tall() ? 4 : 6), box = document.createElement('div'); box.id = 'caught';
-    best.forEach((x, i) => { const p = PETS[x.id], e = document.createElement('div'); e.style.setProperty('--rc', RARITY[p.rarity].color); e.style.animationDelay = .15 + i * .12 + 's'; e.innerHTML = `<img alt="" src="${img(x.id, x.golden)}">${p.name}<br><i>${x.golden ? T('Golden!') : x.isNew ? T('New!') : x.levelUp ? T('Level up!') : '+1'}</i>`; box.append(e); }); $('res').append(box); save();
+    // Distance, coins (with those of the goals), one next aim. The news among the creatures below
+    const record = r.record && s.flights > 1, next = LANDS.find(l => l.from > s.best), won = claim(true), add = (to, tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text; e.style.animationDelay = to.children.length * .12 + 's'; to.append(e); return e; }, res = $('res'); res.replaceChildren();
+    add(res, 'b', '', far(r.m)); if (record || won.n) { const tags = add(res, 'div', 'tags', ''); if (record) { Sound.play('land'); add(tags, 'span', 'best', T('New best!')); } if (won.n) add(tags, 'span', 'won', won.n > 1 ? T('{0} goals done!', won.n) : T('Goal done!')); }
+    add(res, 'span', 'pay', T('+{0} coins', short(r.coins + won.c)) + (bonus > 1 ? T(' (gift ×3)') : '')); if (r.m < s.best) add(res, 'span', '', T('{0} short of your best', far(s.best - r.m))); else if (next) add(res, 'span', '', T('{0} more to {1}', far(next.from - s.best), T(next.name)));
+    const best = r.got.filter(x => x.isNew || x.golden || x.levelUp).sort((a, b) => (b.isNew - a.isNew) || (b.golden || 0) - (a.golden || 0) || PETS[b.id].rarity - PETS[a.id].rarity).filter((x, i, all) => all.findIndex(y => y.id === x.id) === i).slice(0, 3), box = add(res, 'div', '', ''); box.id = 'caught';
+    best.forEach((x, i) => { const p = PETS[x.id], e = document.createElement('div'); e.style.setProperty('--rc', RARITY[p.rarity].color); e.style.animationDelay = .15 + i * .12 + 's'; e.innerHTML = `<img alt="" src="${img(x.id, x.golden)}">${p.name}<br><i>${x.golden ? T('Golden!') : x.isNew ? T('New!') : T('Level up!')}</i>`; box.append(e); }); save();
   }
   function home() { if (mode !== 'done') return; setMode('home'); f = null; open = false; bits = []; texts = []; $('res').replaceChildren(); show(mustBuy() || (tab === 'sky' && !L.skyGain(s)) ? 'ups' : tab); refresh(); coach(); if (s.flights === L.EGG) big(T('You found an egg!'), T('It hatches tomorrow')); }
   let acc = 0, waiting = false, nice = 0; const coarse = matchMedia('(pointer:coarse)').matches, ENOUGH = .4;
   function fly(dt) {
+    if (f.vy < 0) shut = shut || !open; else if (f.dive === 0) shut = false;   // a dive counts as learnt only when the player let go in it
     // Practice: the flight nearly stops until the player has done the step, however long that takes. 3: hold, 4: let go
     if (step === 3 && open) { heldFor += dt; if (heldFor > .9 && (f.y > 4 || heldFor > 1.8)) step = 4; } else if (step === 4 && !open) { step = 0; nice = t + 2.4; }
     waiting = step === 4 || (step === 3 && !open && f.vy < 0 && (f.vy < -2.5 || f.y < 3)); if (waiting) dt *= .02;
@@ -84,12 +94,12 @@
       if (e.k === 'coin') { coinRun = t - coinAt < .7 ? coinRun + 1 : 0; coinAt = t; Sound.play('coin', coinRun); if (coinRun < 2 || coinRun % 3 === 0) float('+' + short(e.c), e.x, e.y, '#ffe27a'); burst(e.x, e.y, 3, ['#ffcf33', '#fff2a8'], 4); }
       else if (e.k === 'pet') { const p = PETS[e.id], fresh = !s.pets[e.id] && f.caught.filter(x => x.id === e.id).length < 2; Sound.play('pet', p.rarity); float((e.golden ? T('Golden {0}', p.name) : p.name) + (fresh ? T('  NEW') : ''), e.x, e.y, e.golden ? '#ffe27a' : '#ffffff'); burst(e.x, e.y, 14, [RARITY[p.rarity].color, '#fff'], 8); if (p.rarity > 2 || e.golden) { big(T(RARITY[p.rarity].name) + '!', p.name); shake = .3; if (p.rarity > 3) Portal.happy(); } }
       else if (e.k === 'ring') { Sound.play('ring'); burst(e.x, e.y, 12, ['#7fe9ff', '#fff'], 9); shake = .15; float(T('Whoosh!'), e.x, e.y, '#bff4ff'); } else if (e.k === 'shroom') { Sound.play('shroom'); burst(e.x, .5, 10, ['#e63a4c', '#fff'], 8); } else if (e.k === 'bump') { Sound.play('bump'); burst(e.x, .2, 7, [LANDS[L.landAt(e.x)].ground, '#fff'], 5); shake = Math.min(.3, e.hit * .012); }
-      else if (e.k === 'swoop') { Sound.play('swoop'); float(T('Swoop!'), e.x, e.y + 1.5 * cam.u, '#c9ff9a'); burst(e.x, e.y, 12, ['#c9ff9a', '#fff'], 8); dived = true; } else if (e.k === 'slide') Sound.play('slide');
+      else if (e.k === 'swoop') { Sound.play('swoop'); float(T('Swoop!'), e.x, e.y + 1.5 * cam.u, '#c9ff9a'); burst(e.x, e.y, 12, ['#c9ff9a', '#fff'], 8); if (shut && !practice) s.dived = 1; } else if (e.k === 'slide') Sound.play('slide');
     }
     f.ev.length = 0; const z = L.landAt(f.x); if (z > landSeen) { landSeen = z; big(T(LANDS[z].name), s.best < LANDS[z].from ? T('New land! Rarer skylings live here') : ''); Sound.play('land'); Sound.mood(z); }
-    const v = Math.hypot(f.vx, f.vy); Sound.wind(f.slide ? 0 : Math.min(.22, v / 380 + .02)); $('metres').textContent = far(f.x); $('land').textContent = T(LANDS[z].name);
+    const v = Math.hypot(f.vx, f.vy); Sound.wind(f.slide ? 0 : Math.min(.22, v / 380 + .02)); $('metres').textContent = far(f.x); $('land').textContent = T(LANDS[z].name); target();
     if (step === 4) hint('Let go to dive!', 'Diving gives you speed', 4); else if (step === 3 && open) hint('Keep holding...', 'The wings carry you', 3); else if (step === 3) { if (waiting) hint(heldFor ? 'Hold again to glide!' : 'Press and hold to glide!', coarse ? 'Keep your finger on the screen' : 'Mouse button or Space', 3); }
-    else if (t < nice) hint('Well done!', 'Now fly as far as you can'); else if (s.flights > 0 && s.flights < 6 && !dived && (open && f.vy > 0 && f.y > 5 || $('hint').dataset.key)) hint('Let go to dive', 'Hold again near the ground to swoop up'); else hint('');
+    else if (t < nice) hint('Well done!', 'Now fly as far as you can'); else if (!practice && !s.dived && s.flights < 20 && !f.slide && (taught ? t < taught : open && f.vy > 0 && f.y > 5)) { taught = taught || t + 4; hint('Let go to dive', 'Hold again near the ground to swoop up'); } else hint('');   // once a flight, until it is done once
     if (f.over) { hint(''); finish(); }
   }
 
@@ -97,10 +107,10 @@
   const slingAt = () => [(0 - cam.x) * cam.k, H - (2.2 - cam.y) * cam.k];
   // Pulling the wrong way still flings in the first flights, so that nobody is stuck. Later it takes the shot back, as going back to the start does.
   function aimFrom(x, y) { const dx = drag.x - x, dy = y - drag.y, reach = Math.min(W, H) * .24, d = Math.hypot(dx, dy); let a = Math.atan2(dy, dx); const wrong = a < -1 || a > 2.2; if (wrong) a = .7; a = Math.max(.12, Math.min(1.25, a)); return { pull: wrong && s.flights > 1 ? 0 : Math.min(1, d / reach), a }; }
-  cv.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); Sound.wake(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (mode === 'fly') press(e.pointerId, true); else if (mode === 'done') { if (t - ended > .5) home(); } else if (!drag || e.isPrimary) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; aim = { pull: 0, a: .7 }; } });
+  cv.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); Sound.wake(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (mode === 'fly') press(e.pointerId, true); else if (!drag || e.isPrimary) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, least: mode === 'done' ? .3 : 0 }; aim = { pull: 0, a: .7 }; if (mode === 'done' && t - ended > .5) home(); } });   // a pull may begin on the result card, but then a small slip does not fling
   let drag = null, tick0 = 0; const holds = new Set(), press = (id, on) => { if (on) holds.add(id); else holds.delete(id); open = mode === 'fly' && holds.size > 0; };   // the wings stay open while any finger or key is down
-  addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; aim = aimFrom(e.clientX, e.clientY); if (Math.abs(aim.pull - tick0) > .09) { tick0 = aim.pull; Sound.play('stretch', aim.pull); } });
-  const up = e => { press(e.pointerId, false); if (drag && drag.id === e.pointerId) { drag = null; const a = aim; aim = null; if (a && e.type === 'pointerup') release(a.pull, a.a); } };
+  addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; if (mode === 'done' && t - ended > .5) home(); aim = aimFrom(e.clientX, e.clientY); if (Math.abs(aim.pull - tick0) > .09) { tick0 = aim.pull; Sound.play('stretch', aim.pull); } });
+  const up = e => { press(e.pointerId, false); if (drag && drag.id === e.pointerId) { const least = drag.least; drag = null; const a = aim; aim = null; if (a && a.pull >= least && e.type === 'pointerup') release(a.pull, a.a); } };
   addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('contextmenu', e => e.preventDefault());
   const GO = [' ', 'ArrowUp', 'w', 'W']; addEventListener('keydown', e => { if (!$('veil').hidden) return; if (e.key === 'Escape') { drag = aim = null; charge = 0; } if (!GO.includes(e.key)) return; if (document.activeElement && document.activeElement.closest && document.activeElement.closest('button') && mode === 'home') return; e.preventDefault(); Sound.wake(); if (e.repeat) return; if (mode === 'fly') press(e.code, true); else if (mode === 'done') { if (t - ended > .5) home(); } else charge = .001; });
   addEventListener('keyup', e => { if (!GO.includes(e.key)) return; if (mode === 'fly') press(e.code, false); else if (charge) { const p = aim ? aim.pull : 0; charge = 0; release(Math.max(.2, p), .7); } });
@@ -113,6 +123,7 @@
   addEventListener('pointermove', e => { if (rep && !(document.elementFromPoint(e.clientX, e.clientY) || cv).closest(`[data-k=${repOn}]`)) stopBuy(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) addEventListener(ev, stopBuy); $('ups').addEventListener('scroll', stopBuy);
   $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b && !(held && e.detail)) purchase(b.dataset.k); held = false; });   // detail 0: a key, not the end of a long press
+  $('panel').addEventListener('mousedown', e => { if (e.target.closest('button')) { e.preventDefault(); document.activeElement.blur(); } });   // the mouse leaves no button chosen, so Space flings and does not buy again
   $('pets').addEventListener('click', e => { const b = e.target.closest('.pt'); if (b) { picked = +b.dataset.id; const y = $('pets').scrollTop; petsPanel(); $('pets').scrollTop = y; } });
   $('tu').onclick = () => show('ups'); $('tp').onclick = () => show('pets'); $('ts').onclick = () => show('sky');
   const speaker = () => { $('snd').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${Sound.on ? '<path d="M16.5 9q2 3 0 6M19 6.500q4 5.500 0 11"/>' : '<path d="m17 9 5 6m0-6-5 6"/>'}</svg>`; }; $('snd').onclick = () => { Sound.wake(); Sound.set(!Sound.on); s.sound = Sound.on ? 1 : 0; speaker(); save(); };
@@ -193,6 +204,6 @@
     }); if (egg) Sound.play('goal');
   }
   Portal.ready.then(() => {
-    s = L.load(Portal.get(KEY), Date.now()) || L.create(Date.now()); Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(navigator.language || '') ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
+    s = L.load(Portal.get(KEY), Date.now()) || L.create(Date.now()); Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(navigator.language || '') ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
   });
 }
