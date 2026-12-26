@@ -130,7 +130,7 @@
   addEventListener('keyup', e => { if (!GO.includes(e.key)) return; if (mode === 'fly') press(e.code, false); else { pressed = 0; if (charge) { const p = aim ? aim.pull : 0, short = charge < least; charge = 0; if (short) aim = null; else release(Math.max(.2, p), .7); } } });
   const unhold = () => { holds.clear(); open = false; if (step === 4) { step = 3; heldFor = 0; } };   // losing the window or opening the help is not letting go: the practice asks again
   addEventListener('blur', () => { unhold(); charge = pressed = 0; drag = aim = null; });
-  document.addEventListener('visibilitychange', () => { if (!live) return; if (document.hidden) { save(); Sound.pause(true); } else { catchUp(); Sound.pause(false); back(); setTimeout(catchUp, 500); } });   // once more: the tab that was left may save a moment later
+  document.addEventListener('visibilitychange', () => { if (!live) return; if (document.hidden) { report(); save(); Sound.pause(true); } else { catchUp(); Sound.pause(false); back(); setTimeout(catchUp, 500); } });   // once more: the tab that was left may save a moment later
   let rep = 0, repOn = '', held = false; const stopBuy = () => { clearInterval(rep); rep = 0; };
   function purchase(k) { if (mode !== 'home') return stopBuy(); const e = $('ups').querySelector(`[data-k=${k}]`); if (!L.buy(s, k)) { Sound.play('no'); stopBuy(); if (!reduce && L.price(s, k) < Infinity && e.animate) e.lastChild.animate([0, -5, 5, -3, 0].map(x => ({ transform: `translateX(${x}px)` })), 280); return; } Sound.play('buy'); e.classList.remove('hit'); e.offsetWidth; e.classList.add('hit'); claim(); refresh(); if (Date.now() - lastSave > 1000) save(); coach(); }
   $('ups').addEventListener('pointerdown', e => { const b = e.target.closest('.up'); if (!b || e.button > 0) return; Sound.wake(); stopBuy(); held = false; const k = repOn = b.dataset.k; rep = setTimeout(() => { held = true; rep = setInterval(() => purchase(k), 110); }, 420); });
@@ -200,11 +200,12 @@
     let n = sharp + 1; while (n < 4 && SHARP[n] >= (devicePixelRatio || 1)) n++; if (avg > .021 && n < 4) { trial = { avg, from: sharp }; sharp = n; fit(); }
   }
   let then = 0, shopAt = 0;
+  const report = () => mode === 'fly' && $('veil').hidden && !document.hidden ? Portal.start() : Portal.stop();   // a flight that stands still behind a card or in a hidden tab is no play for the site
   function frame(now) {
     requestAnimationFrame(frame); let dt = Math.min(.1, (now - then) / 1000); then = now; if (!(dt > 0)) return; t += dt;
     if (mode === 'fly' && dt < .1) adapt(dt);
     if ($('veil').hidden) { L.tick(s, dt); if (mode === 'fly') fly(dt); else if (mode === 'home') { coach(); if (!aim) warmUp(); } else if (mode === 'done' && t - ended > 3.3 + Math.min(6, f.caught.length) * .1) home(); }
-    if (pressed && mode === 'done' && t - pressed > SLIP) home();
+    if (pressed && mode === 'done' && t - pressed > SLIP) home(); report();
     camera(dt); paint(dt); if (t - shopAt > .2) { shopAt = t; refresh(); if (Date.now() - lastSave > 5000 && mode === 'home') catchUp() || save(); }
   }
   const today = () => { const d = new Date(); const two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
