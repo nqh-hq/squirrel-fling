@@ -1,9 +1,9 @@
 // Coins, upgrades, collection, goals and saving. No screen code.
 (function (g) {
-  const { LANDS, RARITY, PETS, UPGRADES, GOALS } = g.Data || require('./data.js');
-  const SKY_FROM = 2200, EGG = 5 /* flights before there is an egg at home */, AWAY_MAX = 8 * 3600, AWAY_RATE = .3, OPEN = 3 /* goals open at once */;
+  const { LANDS, RARITY, PETS, UPGRADES, GOALS, MAIN, SHOWN } = g.Data || require('./data.js');
+  const SKY_FROM = 2200, EGG = 5 /* flights before there is an egg at home */, AWAY_MAX = 8 * 3600, AWAY_RATE = .3, OPEN = 3 /* goals open at once */, PART = .1;
 
-  const create = now => ({ v: 1, coins: 0, up: { sling: 0, wings: 0, fur: 0, bounce: 0, net: 0, luck: 0, home: 0 }, pets: {}, gold: {}, best: 0, skyBest: 0, flights: 0, feathers: 0, skies: 0, goal: 0 /* the first goal not done */, ahead: [] /* later ones that are */, dived: 0, bought: 0, last: now || 0, day: '', gifts: 0, secs: 0, rare: -1, rings: 0, bounces: 0, sound: 1 });
+  const create = now => ({ v: 1, coins: 0, up: { sling: 0, wings: 0, fur: 0, bounce: 0, net: 0, luck: 0, home: 0 }, pets: {}, gold: {}, best: 0, skyBest: 0, flights: 0, feathers: 0, skies: 0, goal: 0 /* the first goal not done */, ahead: [] /* later ones that are */, dived: 0, bought: 0, last: now || 0, day: '', gifts: 0, secs: 0, rare: -1, rings: 0, bounces: 0, sound: 1, steps: 1 /* knows the small goals */ });
 
   const landAt = m => { let i = 0; while (i < LANDS.length - 1 && m >= LANDS[i + 1].from) i++; return i; };
   const feather = s => 1 + .05 * s.feathers;                       // each feather: +5% coins
@@ -47,10 +47,11 @@
   }
 
   const progress = (s, k) => ({ far: s.best, pets: Object.keys(s.pets).length, up: s.bought, bounce: s.bounces, rings: s.rings, rare: s.rare, sky: s.skies })[k];
-  function goals(s) { const out = []; for (let i = s.goal; i < GOALS.length && out.length < OPEN; i++) if (!s.ahead.includes(i) && !out.some(x => x.k === GOALS[i][0])) out.push({ i, k: GOALS[i][0], n: GOALS[i][1], at: Math.min(progress(s, GOALS[i][0]), GOALS[i][1]) }); return out; }
-  const goal = s => goals(s)[0], done = s => s.goal + s.ahead.length;
-  const goalPay = s => Math.round((14 + 9 * done(s)) * Math.pow(1.2, done(s)) * feather(s));   // by how many are done, so the order does not matter
-  function claim(s) { const x = goals(s).find(x => x.at >= x.n); if (!x) return 0; const c = goalPay(s); s.coins += c; s.ahead.push(x.i); while (s.ahead.includes(s.goal)) { s.ahead = s.ahead.filter(i => i !== s.goal); s.goal++; } return c; }
+  function goals(s) { const out = []; for (const i of SHOWN) if (out.length < OPEN && i >= s.goal && !s.ahead.includes(i) && !out.some(x => x.k === GOALS[i][0])) out.push({ i, k: GOALS[i][0], n: GOALS[i][1], at: Math.min(progress(s, GOALS[i][0]), GOALS[i][1]) }); return out; }
+  const goal = s => goals(s)[0], done = s => s.goal + s.ahead.length, main = s => Math.min(MAIN, s.goal) + s.ahead.filter(i => i < MAIN).length;
+  // By how many are done, so the order does not matter. A small step pays a part, and raises nothing
+  const goalPay = (s, i = 0) => Math.round((i < MAIN ? 1 : PART) * (14 + 9 * main(s)) * Math.pow(1.2, main(s)) * feather(s));
+  function claim(s) { const x = goals(s).find(x => x.at >= x.n); if (!x) return 0; const c = goalPay(s, x.i); s.coins += c; s.ahead.push(x.i); while (s.ahead.includes(s.goal)) { s.ahead = s.ahead.filter(i => i !== s.goal); s.goal++; } return c; }
 
   // A new sky: coins and upgrades go, the collection stays, feathers come
   const skyGain = s => s.skyBest < SKY_FROM ? 0 : Math.floor(5 * Math.pow(s.skyBest / SKY_FROM, .75));
@@ -68,6 +69,9 @@
     return catchPet(s, pool[Math.floor(r() * pool.length)].id, true);
   }
 
+  // A save from before the small steps: those already met are not paid all at once
+  const oldSteps = (x, s) => { if (!('steps' in x)) GOALS.forEach(([k, n], i) => { if (i >= Math.max(MAIN, s.goal) && !s.ahead.includes(i) && progress(s, k) >= n) s.ahead.push(i); }); while (s.ahead.includes(s.goal)) s.goal++; s.ahead = s.ahead.filter(i => i > s.goal); return s; };
+
   function load(x, now) {
     try {
       const s = typeof x === 'string' ? JSON.parse(x) : x, d = create(now); if (!s || s.v !== 1) return null;
@@ -79,7 +83,7 @@
       for (const id in s.gold || {}) if (out.pets[id]) out.gold[id] = 1;
       out.goal = Math.min(GOALS.length, Math.floor(out.goal)); out.ahead = Array.isArray(s.ahead) ? [...new Set(s.ahead)].filter(i => Number.isInteger(i) && i > out.goal && i < GOALS.length) : [];
       if (!('dived' in s)) out.dived = out.best >= 400 ? 1 : 0;   // an older save: nobody gets that far without diving
-      return out;
+      return oldSteps(s, out);
     } catch (e) { return null; }
   }
 
@@ -110,8 +114,8 @@
     if (Number.isInteger(s.rare) && s.rare >= -1 && s.rare < 6) out.rare = s.rare; else { out.rare = Math.max(-1, ...Object.keys(out.pets).map(id => PETS[id].rarity)); if (bad.has('pets')) bad.add('rare'); }
     // Goals. When it is not known which were paid, those already met count as paid, and so do the earlier ones of a kind whose progress is lost
     out.goal = Math.min(GOALS.length, Math.floor(out.goal)); const list = Array.isArray(s.ahead) ? s.ahead : [], ahead = new Set(list.filter(i => Number.isInteger(i) && i > out.goal && i < GOALS.length));
-    if (bad.has('goal') || ahead.size < list.length || (gone('ahead') && !Array.isArray(s.ahead))) { const met = GOALS.map(([k, n]) => progress(out, k) >= n), top = met.lastIndexOf(true); GOALS.forEach(([k], i) => { if (i < out.goal || met[i] || (i < top && bad.has(OF[k]))) ahead.add(i); }); while (ahead.has(out.goal)) out.goal++; }
-    out.ahead = [...ahead].filter(i => i > out.goal); return { s: out, hurt: true };
+    if (bad.has('goal') || ahead.size < list.length || (gone('ahead') && !Array.isArray(s.ahead))) { const met = GOALS.map(([k, n]) => progress(out, k) >= n), top = met.lastIndexOf(true, MAIN - 1), till = SHOWN.indexOf(top); GOALS.forEach(([k], i) => { if (i < out.goal || met[i] || (bad.has(OF[k]) && (i < MAIN ? i < top : SHOWN.indexOf(i) < till))) ahead.add(i); }); while (ahead.has(out.goal)) out.goal++; }
+    out.ahead = [...ahead].filter(i => i > out.goal); return { s: oldSteps(s, out), hurt: true };
   }
 
   g.Logic = { SKY_FROM, EGG, AWAY_RATE, create, landAt, feather, level, petPlus, bonus, income, price, buy, power, roll, metres, coinWorth, land, goal, goals, done, goalPay, claim, skyGain, newSky, tick, away, gift, hatch, load, mend };
