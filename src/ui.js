@@ -42,7 +42,7 @@
     $('coins').textContent = short(s.coins); const i = L.income(s); $('rate').textContent = i >= .05 ? `+${rate(i)}/s` : '';
     if (mode !== 'home') return;
     for (const e of $('ups').children) { const k = e.dataset.k, p = L.price(s, k), max = p === Infinity; e.classList.toggle('can', s.coins >= p); e.classList.toggle('max', max); const q = max ? T('MAX') : short(p), lv = s.up[k] ? T('Lv {0}', s.up[k]) : ''; if (e.lastChild.textContent !== q) e.lastChild.textContent = q; const sp = e.querySelector('span'); if (sp.textContent !== lv) sp.textContent = lv; }
-    const all = L.goals(s), html = all.map(x => `<div><u style="width:${Math.max(0, 100 * x.at / x.n).toFixed(0)}%"></u><span>${goalText(x)}</span></div>`).join(''); $('goal').hidden = !all.length; if (html !== goalsNow) { goalsNow = html; $('goaltext').innerHTML = html; } $('goalpay').innerHTML = `<i class="coin"></i>${short(L.goalPay(s))}`;
+    const all = L.goals(s), html = all.map(x => `<div><u style="width:${Math.max(0, 100 * x.at / x.n).toFixed(0)}%"></u><span>${goalText(x)}</span><b><i class="coin"></i>${short(L.goalPay(s, x.i))}</b></div>`).join(''); $('goal').hidden = !all.length; if (html !== goalsNow) { goalsNow = html; $('goaltext').innerHTML = html; }
     $('npets').textContent = `${Object.keys(s.pets).length}/54`; $('ts').hidden = !L.skyGain(s) && !s.skies;
   }
   const goalText = (x, plain) => {
@@ -140,7 +140,7 @@
   $('panel').addEventListener('mousedown', e => { if (e.target.closest('button')) { e.preventDefault(); document.activeElement.blur(); } });   // the mouse leaves no button chosen, so Space flings and does not buy again
   $('pets').addEventListener('click', e => { const b = e.target.closest('.pt'); if (b) { picked = +b.dataset.id; petInfo(); } });
   $('tu').onclick = () => show('ups'); $('tp').onclick = () => show('pets'); $('ts').onclick = () => show('sky');
-  const speaker = () => { $('snd').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${Sound.on ? '<path d="M16.5 9q2 3 0 6M19 6.500q4 5.500 0 11"/>' : '<path d="m17 9 5 6m0-6-5 6"/>'}</svg>`; }; $('snd').onclick = () => { Sound.set(!Sound.on); Sound.wake(); s.sound = Sound.on ? 1 : 0; speaker(); save(); };
+  const speaker = () => { $('snd').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${Sound.on && !Sound.hushed ? '<path d="M16.5 9q2 3 0 6M19 6.500q4 5.500 0 11"/>' : '<path d="m17 9 5 6m0-6-5 6"/>'}</svg>`; }; $('snd').onclick = () => { if (Sound.hushed) return; /* the site has silenced the game */ Sound.set(!Sound.on); Sound.wake(); s.sound = Sound.on ? 1 : 0; speaker(); save(); };
 
   // The button shows the other language. Without a choice, the site's language decides, and where there is no site the browser's
   function speak(lang) {
@@ -223,6 +223,6 @@
   s = L.create(Date.now()); document.body.classList.add('away'); $('panel').inert = $('hud').hidden = true;
   requestAnimationFrame(function still(q) { if (live) return; requestAnimationFrame(still); if (then) t += Math.min(.1, (q - then) / 1000); else fit(); then = q; camera(1); paint(0); });
   Portal.ready.then(() => {
-    const r = read(); s = (r && r.s) || L.create(Date.now()); live = true; $('hud').hidden = false; Sound.set(!!s.sound); speaker(); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(Portal.locale === null ? navigator.language || '' : Portal.locale) ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
+    const r = read(); s = (r && r.s) || L.create(Date.now()); live = true; $('hud').hidden = false; Sound.set(!!s.sound); Portal.muting(v => { Sound.hush(v); speaker(); }); practice = !s.flights; const saved = Portal.get(KEY + '-lang'); speak(['en', 'vi'].includes(saved) ? saved : /^vi/i.test(Portal.locale === null ? navigator.language || '' : Portal.locale) ? 'vi' : 'en'); setMode('home'); fit(); camera(1); coach(); back(); if ($('veil').hidden) { claim(); refresh(); } globalThis.game = { get s() { return s; }, get f() { return f; }, get mode() { return mode; }, set practice(on) { practice = on; setMode(mode); }, get step() { return waiting ? step : 0; }, home, seed: fn => { rnd = fn; }, refresh, L, F }; requestAnimationFrame(q => { then = q; requestAnimationFrame(frame); });
   });
 }

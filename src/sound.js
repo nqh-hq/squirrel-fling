@@ -1,13 +1,13 @@
 // All sounds and the soft music are made here. No files, no licences.
 (function (g) {
-  let late = null, ctx, out, mus, noise, on = true, wind, windGain, beat = 0, next = 0, timer, mood = 0;
+  let late = null, ctx, out, mus, noise, on = true, wind, windGain, beat = 0, next = 0, timer, mood = 0, hushed = false /* the site keeps the game silent; that goes before the player's own setting */; const loud = () => on && !hushed;
   function wake() {
-    if (ctx) { if (ctx.state !== 'running' && on) ctx.resume().catch(() => {}); return; } const A = g.AudioContext || g.webkitAudioContext; if (!A) return;
-    try { ctx = new A(); ctx.onstatechange = () => { const l = late; if (!l || !ok()) return; late = null; if (Date.now() - l[2] < 300) safe(S[l[0]])(...l[1]); }; out = ctx.createGain(); out.gain.value = on ? .5 : 0; out.connect(ctx.destination); mus = ctx.createGain(); mus.gain.value = .16; mus.connect(out);
+    if (ctx) { if (ctx.state !== 'running' && loud()) ctx.resume().catch(() => {}); return; } const A = g.AudioContext || g.webkitAudioContext; if (!A) return;
+    try { ctx = new A(); ctx.onstatechange = () => { const l = late; if (!l || !ok()) return; late = null; if (Date.now() - l[2] < 300) safe(S[l[0]])(...l[1]); }; out = ctx.createGain(); out.gain.value = loud() ? .5 : 0; out.connect(ctx.destination); mus = ctx.createGain(); mus.gain.value = .16; mus.connect(out);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     wind = ctx.createBufferSource(); wind.buffer = noise; wind.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = .6; windGain = ctx.createGain(); windGain.gain.value = 0; wind.connect(f).connect(windGain).connect(out); wind.start(); next = ctx.currentTime + .2; timer = setInterval(music, 120); } catch (e) { const half = ctx; ctx = null; try { half && half.close(); } catch (e) { /* silence, but the game plays */ } }
   }
-  const ok = () => on && ctx && ctx.state === 'running';
+  const ok = () => loud() && ctx && ctx.state === 'running';
   function env(v, t, len, to) { const e = ctx.createGain(); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(v, t + .008); e.gain.exponentialRampToValueAtTime(.0001, t + len); e.connect(to || out); return e; }
   function tone(type, f, v, len, at = 0, f2, to) { const t = Math.max(ctx.currentTime, at > 1000 ? at - 1000 : ctx.currentTime + at), o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len); o.connect(env(v, t, len, to)); o.start(t); o.stop(t + len + .05); }
   function hiss(type, f, q, v, len, at = 0) { const t = ctx.currentTime + at, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(env(v, t, len)); s.start(t, Math.random() * .5, len + .05); }
@@ -21,5 +21,6 @@
     slide() { hiss('lowpass', 700, .6, .35, .5); }, buy() { tone('triangle', 523, .22, .1); tone('triangle', 784, .22, .18, .07); }, no() { tone('triangle', 180, .16, .12, 0, 140); }, land() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, .2, .5, i * .09)); }, goal() { [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, .05, .2, i * .07)); }, sky() { for (let i = 0; i < 12; i++) tone('sine', 392 * Math.pow(2, i * 2 / 12), .12, .7, i * .08); },
   };
   const safe = f => (...a) => { try { f(...a); } catch (e) { /* never worth a crash */ } };
-  g.Sound = { wake: safe(wake), play: safe((n, ...a) => { if (ok()) S[n](...a); else if (on && ctx) late = [n, a, Date.now()]; })   /* the fling that wakes the sound comes a moment before it runs */, set: safe(v => { on = v; if (ctx) { out.gain.setTargetAtTime(v ? .5 : 0, ctx.currentTime, .03); } }), get on() { return on; }, wind: safe(v => { if (ctx) windGain.gain.setTargetAtTime(v, ctx.currentTime, .12); }), mood(i) { mood = i; }, pause: safe(p => { if (ctx) p ? ctx.suspend() : on && ctx.resume().catch(() => {}); }) };
+  let paused = false; const level = () => { if (ctx) out.gain.setTargetAtTime(loud() ? .5 : 0, ctx.currentTime, .03); };
+  g.Sound = { wake: safe(wake), play: safe((n, ...a) => { if (ok()) S[n](...a); else if (loud() && ctx) late = [n, a, Date.now()]; })   /* the fling that wakes the sound comes a moment before it runs */, set: safe(v => { on = v; level(); }), get on() { return on; }, hush: safe(v => { hushed = v; level(); if (ctx && loud() && !paused) ctx.resume().catch(() => {}); }), get hushed() { return hushed; }, wind: safe(v => { if (ctx) windGain.gain.setTargetAtTime(v, ctx.currentTime, .12); }), mood(i) { mood = i; }, pause: safe(p => { paused = p; if (ctx) p ? ctx.suspend() : loud() && ctx.resume().catch(() => {}); }) };
 })(globalThis);
